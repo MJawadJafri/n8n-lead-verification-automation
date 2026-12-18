@@ -1,0 +1,238 @@
+{
+  "name": "Cold Email Flow Rebuild - Sheets to Hunter Verification to SMTP (Demo, Nothing Sent)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d1633a24-1964-4197-83fc-0c7c760e4338",
+      "name": "Manual Trigger",
+      "position": [
+        192,
+        304
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.hunter_status }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "valid"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "id": "745a9635-e69a-4cfd-ac6d-b3c1dd7f6bdc",
+      "name": "3. Valid Email?",
+      "position": [
+        1024,
+        304
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 4a - Valid branch: prepare email for Hostinger SMTP\n// Original flow: mail was sent from the company's own domain\n// via Hostinger SMTP.\n// This rebuild NEVER sends. It only prepares the message and\n// stops at PENDING_HUMAN_APPROVAL. To go live, replace this\n// node with a Send Email (SMTP) node using your own Hostinger\n// credentials, after human approval and with sending limits set.\nreturn $input.all().map(item => {\n  const lead = item.json;\n  const firstName = (lead.name || 'there').split(' ')[0];\n  return { json: {\n    ...lead,\n    from: 'company domain (Hostinger SMTP - placeholder)',\n    subject: lead.company + ': a quick idea',\n    body: 'Hi ' + firstName + ',\\n\\n[Personalized message prepared here.]\\n\\nBest regards',\n    status: 'PENDING_HUMAN_APPROVAL',\n    do_not_send: true\n  } };\n});"
+      },
+      "id": "9e7a1c38-10a5-42c2-955d-5b0d48cb7467",
+      "name": "4a. Prepare Email (Hostinger SMTP Placeholder)",
+      "position": [
+        1536,
+        96
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 4b - Invalid branch: log separately, never contacted.\n// Original flow: valid and invalid emails were separated.\nreturn $input.all().map(item => ({\n  json: { ...item.json, status: 'INVALID_LOGGED', do_not_send: true }\n}));"
+      },
+      "id": "372fb680-b3bc-4f13-b748-74f0c1fe2007",
+      "name": "4b. Log Invalid Emails",
+      "position": [
+        1568,
+        400
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        416,
+        304
+      ],
+      "id": "0278e8d1-62a8-4b96-a60d-8ddaa77b9d77",
+      "name": "Google Sheets Trigger"
+    },
+    {
+      "parameters": {
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.hunter",
+      "typeVersion": 1,
+      "position": [
+        640,
+        304
+      ],
+      "id": "38c7020a-2d6f-4ed1-9ab0-787c22fc7d2a",
+      "name": "Hunter"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        784,
+        448
+      ],
+      "id": "4c42f67c-3cfb-423f-9828-4cac5a3d198a",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        624
+      ],
+      "id": "8173c372-3e4e-4d00-b64c-98ee80e57efa",
+      "placeholder": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "3. Valid Email?": {
+      "main": [
+        [
+          {
+            "node": "4a. Prepare Email (Hostinger SMTP Placeholder)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4b. Log Invalid Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "3. Valid Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Hunter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hunter": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "3. Valid Email?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "92d6a7ae-7e39-4586-9c3e-99f22f6af3df",
+  "meta": {
+    "instanceId": "9c34fefe70fac776e3de112abe3c7e375f18dbfe9d946d7afc5431699b80ecea"
+  },
+  "nodeGroups": [],
+  "id": "jLX03y1VWP5t7EVf",
+  "tags": []
+}
